@@ -3,7 +3,7 @@ use craft::ui::contract::Show as _;
 use egui::{Color32, Pos2, RawInput, Rect, Shape, vec2};
 use serde_json::json;
 
-use super::chip_pair;
+use super::super::chip_pair;
 use crate::PhotocraftApp;
 
 fn has_fill(shape: &Shape, color: Color32) -> bool {
