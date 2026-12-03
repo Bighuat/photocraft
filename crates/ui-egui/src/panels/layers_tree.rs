@@ -393,7 +393,7 @@ impl LayerTree for PhotoLayers {
             }
             FilterBy::SmartObject => match &l.content {
                 LayerContent::Smart(sm) => filter.smart.iter().any(|k| match (k, &sm.source) {
-                    (SmartKind::Linked, photocraft_doc::SmartSource::Linked { .. }) => true,
+                    (SmartKind::Linked, photocraft_doc::SmartSource::Linked { path }) => !self.missing.contains(path),
                     (SmartKind::Missing, photocraft_doc::SmartSource::Linked { path }) => self.missing.contains(path),
                     (SmartKind::Embedded, photocraft_doc::SmartSource::Embedded { .. }) => true,
                     _ => false,
@@ -564,7 +564,11 @@ impl LayerTree for PhotoLayers {
     }
 
     fn label_colors_in_menu(&self, target: &MenuTarget<LayerId>) -> bool {
-        matches!(menu_kind(self, target), MenuKind::Layer(_) | MenuKind::Thumbnail(_))
+        match menu_kind(self, target) {
+            MenuKind::Layer(id) => !crate::layer_menu_ui::short_background_menu(self.doc().mode, self.doc().is_background(id), target.on_selection),
+            MenuKind::Thumbnail(_) => true,
+            _ => false,
+        }
     }
 
     fn hovered(&self) -> Option<LayerId> {
@@ -685,6 +689,8 @@ fn text_formatting_rows(app: &PhotocraftApp, text: &TextLayer) -> [MenuRow<Strin
 /// a mask thumbnail's menu, a layer thumbnail's, an effects row's, or the empty space's.
 pub(crate) fn row_menu_rows(app: &PhotocraftApp, tree: &PhotoLayers, target: &MenuTarget<LayerId>) -> Vec<MenuRow<String>> {
     let has_selection = tree.doc().selection.is_some();
+    let short_background = matches!(menu_kind(tree, target), MenuKind::Layer(id)
+        if crate::layer_menu_ui::short_background_menu(tree.doc().mode, tree.doc().is_background(id), target.on_selection));
     let commands = |entries: Vec<crate::layer_menu_ui::Entry>, on_set: bool| -> Vec<Entry<String>> {
         let mut out: Vec<Entry<String>> = Vec::new();
         for e in entries {
@@ -699,7 +705,12 @@ pub(crate) fn row_menu_rows(app: &PhotocraftApp, tree: &PhotoLayers, target: &Me
                         continue;
                     }
                     let enabled = !(on_set && crate::layer_menu_ui::single_layer_only(id)) && crate::menus::is_enabled(app, id);
-                    out.push(Entry::new(id.to_string(), tl!(label).to_string()).enabled(enabled));
+                    let label = if short_background && matches!(id, "layer.quickExportAsPng" | "layer.exportAs") {
+                        crate::shortcuts::command_label(app, label, id)
+                    } else {
+                        tl!(label).to_string()
+                    };
+                    out.push(Entry::new(id.to_string(), label).enabled(enabled));
                 }
             }
         }
@@ -805,9 +816,12 @@ pub(crate) fn row_menu_rows(app: &PhotocraftApp, tree: &PhotoLayers, target: &Me
             let Some(l) = tree.layer(&id) else { return Vec::new() };
             let background = tree.doc().is_background(id);
             let clip_base = photocraft_engine::layer_multi_cmds::merges_clipping_mask(tree.doc(), id);
-            let mut out = commands(crate::layer_menu_ui::row_entries(l, target.on_selection, has_selection, background, clip_base), target.on_selection);
-            out.push(Entry::separator());
-            out.push(Entry::new(RENAME.to_string(), tl!("Rename Layer…").to_string()));
+            let mut out =
+                commands(crate::layer_menu_ui::row_entries(l, target.on_selection, has_selection, background, clip_base, tree.doc().mode), target.on_selection);
+            if !short_background {
+                out.push(Entry::separator());
+                out.push(Entry::new(RENAME.to_string(), tl!("Rename Layer…").to_string()));
+            }
             if !target.on_selection
                 && let LayerContent::Text(text) = &l.content
                 && let Some(clipping_mask) =
