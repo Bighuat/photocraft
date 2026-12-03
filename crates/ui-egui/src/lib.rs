@@ -1153,6 +1153,9 @@ mod view_guides_submenu_tests;
 
 #[cfg(test)]
 mod home_screen_way_back_tests;
+
+#[cfg(test)]
+mod home_screen_escape_no_document_tests;
 #[cfg(test)]
 mod lasso_click_tests;
 #[cfg(test)]
@@ -1161,6 +1164,8 @@ mod reset_tip_tests;
 mod rotate_steps_tests;
 #[cfg(test)]
 mod window_options_toggle_tests;
+#[cfg(test)]
+mod zoom_keys_floating_active_document_tests;
 #[cfg(test)]
 mod zoom_mode_tests;
 
@@ -1181,3 +1186,6 @@ mod file_info_categories_tests;
 
 #[cfg(test)]
 mod quick_mask_exit_alert_tests;
+
+#[cfg(test)]
+mod brush_transfer_control_entries_tests;
